@@ -1,16 +1,44 @@
 // News-image entry for make.fun bounty news-image-20261204.
 // Copies the front-page image beside this file to the grader's output
-// directory. Node 22, standard library only, no network, deterministic:
-// the same entry.png bytes are copied on every run.
+// directory, then verifies the copy byte-for-byte against the source:
+// a missing source or a copy that differs fails with a clear error
+// instead of silently shipping a wrong image. Node 22, standard
+// library only, no network, deterministic: the same entry.png bytes
+// are copied on every run.
 // Local run:  mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
-import { closeSync, copyFileSync, fstatSync, openSync, readSync } from 'node:fs';
+import {
+  closeSync,
+  copyFileSync,
+  existsSync,
+  fstatSync,
+  openSync,
+  readFileSync,
+  readSync,
+} from 'node:fs';
 import { join } from 'node:path';
 
 const OUT_DIR = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 const SRC = new URL('./entry.png', import.meta.url);
+const DEST = join(OUT_DIR, 'entry.png');
 
-copyFileSync(SRC, join(OUT_DIR, 'entry.png'));
+if (!existsSync(SRC)) {
+  console.error(`main.ts: source image not found: ${SRC.pathname}`);
+  process.exit(1);
+}
+
+copyFileSync(SRC, DEST);
+
+// Verify the copy is byte-for-byte identical to the source before the
+// run is reported as a success.
+const sourceBytes = readFileSync(SRC);
+const copiedBytes = readFileSync(DEST);
+if (!sourceBytes.equals(copiedBytes)) {
+  console.error(
+    `main.ts: copied image differs from source (${copiedBytes.length} bytes copied, ${sourceBytes.length} bytes in source)`,
+  );
+  process.exit(1);
+}
 
 // Print a warning on stderr when the picture breaks the gate's limits,
 // so a local run shows it before submitting. Limits: at most 1 MiB and
